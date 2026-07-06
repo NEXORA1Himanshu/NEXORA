@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXORA // System Core</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#03050a;
+    --bg-2:#060a13;
+    --panel:#0a0f1c;
+    --panel-header:#0d1526;
+    --border:#1c2740;
+    --border-bright:#2a3c60;
+    --blue:#2f6fed;
+    --sky:#3fd3ff;
+    --sky-dim:#1a8fbf;
+    --grey:#8b95a7;
+    --grey-dim:#525d70;
+    --text:#dbe4f0;
+    --danger:#ff5470;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;height:100%;
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Rajdhani',sans-serif;
+    overflow-x:hidden;
+  }
+  ::selection{background:var(--sky);color:#03050a;}
+  h1,h2,h3,.font-display{font-family:'Orbitron',sans-serif;}
+
+  /* ---------- BOOT SCREEN ---------- */
+  #boot{
+    position:fixed;inset:0;background:#000;z-index:9999;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    transition:opacity .6s ease, visibility .6s ease;
+  }
+  #boot.hidden{opacity:0;visibility:hidden;pointer-events:none;}
+  .boot-logo{width:90px;height:90px;filter:drop-shadow(0 0 18px rgba(63,211,255,.55));animation:pulseLogo 2s ease-in-out infinite;}
+  @keyframes pulseLogo{0%,100%{transform:scale(1);}50%{transform:scale(1.06);}}
+  .boot-text{font-family:'Orbitron',sans-serif;letter-spacing:6px;font-size:13px;color:var(--sky);margin-top:22px;}
+  .boot-bar{width:260px;height:3px;background:#0e1626;margin-top:18px;border:1px solid var(--border-bright);overflow:hidden;}
+  .boot-bar-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--blue),var(--sky));animation:load 1.8s ease forwards;}
+  @keyframes load{to{width:100%;}}
+  .boot-sub{font-size:11px;color:var(--grey-dim);margin-top:10px;letter-spacing:2px;font-family:'Rajdhani',sans-serif;}
+
+  /* ---------- BACKGROUND ---------- */
+  #bgCanvas{position:fixed;inset:0;z-index:0;opacity:.55;}
+  .grid-overlay{
+    position:fixed;inset:0;z-index:0;pointer-events:none;
+    background-image:linear-gradient(rgba(63,211,255,.035) 1px,transparent 1px),
+                      linear-gradient(90deg,rgba(63,211,255,.035) 1px,transparent 1px);
+    background-size:42px 42px;
+    -webkit-mask-image:radial-gradient(ellipse at center, black 10%, transparent 75%);
+    mask-image:radial-gradient(ellipse at center, black 10%, transparent 75%);
+  }
+
+  /* ---------- DESKTOP ---------- */
+  #desktop{position:relative;z-index:1;min-height:100vh;padding-bottom:80px;}
+
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 26px;border-bottom:1px solid var(--border);
+    background:linear-gradient(180deg, rgba(10,15,28,.85), rgba(10,15,28,.4));
+    backdrop-filter:blur(6px);
+    position:sticky;top:0;z-index:50;
+  }
+  .brand{display:flex;align-items:center;gap:10px;}
+  .brand img{width:30px;height:30px;filter:drop-shadow(0 0 8px rgba(63,211,255,.5));}
+  .brand span{font-family:'Orbitron',sans-serif;font-size:15px;letter-spacing:3px;color:var(--text);}
+  .brand span b{color:var(--sky);}
+  .clock{font-family:'Orbitron',sans-serif;font-size:12px;color:var(--grey);letter-spacing:1px;text-align:right;}
+  .clock small{display:block;color:var(--grey-dim);font-size:9px;letter-spacing:2px;margin-top:2px;}
+
+  /* icon dock on desktop (double-click style hint) */
+  .desktop-hint{
+    text-align:center;color:var(--grey-dim);font-size:12px;letter-spacing:3px;
+    margin-top:26px;font-family:'Orbitron',sans-serif;opacity:.6;
+  }
+
+  /* ---------- WINDOWS ---------- */
+  .window{
+    position:absolute;
+    width:380px;
+    background:linear-gradient(180deg,var(--panel),#070b15);
+    border:1px solid var(--border-bright);
+    box-shadow:0 20px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(63,211,255,.04);
+    border-radius:8px;
+    opacity:0;transform:scale(.94) translateY(14px);
+    transition:opacity .28s ease, transform .28s ease;
+    pointer-events:none;
+  }
+  .window.open{opacity:1;transform:scale(1) translateY(0);pointer-events:auto;}
+  .window.focused{border-color:var(--sky);box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 0 1px rgba(63,211,255,.25),0 0 26px rgba(63,211,255,.12);}
+
+  .win-header{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:9px 12px;background:var(--panel-header);
+    border-bottom:1px solid var(--border);
+    border-radius:8px 8px 0 0;
+    cursor:grab;user-select:none;
+  }
+  .win-header:active{cursor:grabbing;}
+  .win-title{display:flex;align-items:center;gap:8px;font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:1.5px;color:var(--sky);}
+  .win-title .dot{width:7px;height:7px;border-radius:50%;background:var(--sky);box-shadow:0 0 6px var(--sky);}
+  .win-controls{display:flex;gap:6px;}
+  .win-btn{
+    width:12px;height:12px;border-radius:50%;border:1px solid var(--border-bright);
+    background:#0e1626;cursor:pointer;
+  }
+  .win-btn.close:hover{background:var(--danger);border-color:var(--danger);}
+  .win-btn.min:hover{background:var(--sky);border-color:var(--sky);}
+  .win-body{padding:18px 18px 20px;font-size:15px;line-height:1.5;color:var(--text);max-height:60vh;overflow-y:auto;}
+  .win-body::-webkit-scrollbar{width:6px;}
+  .win-body::-webkit-scrollbar-thumb{background:var(--border-bright);border-radius:4px;}
+
+  .eyebrow{font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:2px;color:var(--grey-dim);margin-bottom:8px;}
+
+  /* HERO window specifics */
+  #win-core{width:420px;}
+  .core-logo-wrap{
+    display:flex;justify-content:center;margin:4px 0 14px;
+  }
+  .core-logo-wrap img{width:150px;height:150px;filter:drop-shadow(0 0 26px rgba(63,211,255,.35));}
+  .core-title{text-align:center;font-size:26px;letter-spacing:5px;color:var(--text);margin:0 0 4px;}
+  .core-title b{color:var(--sky);}
+  .core-tag{text-align:center;color:var(--grey);font-size:15px;margin-bottom:16px;}
+  .core-cta{
+    display:flex;gap:10px;justify-content:center;margin-top:6px;flex-wrap:wrap;
+  }
+  .btn{
+    font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:1.5px;
+    padding:10px 16px;border-radius:5px;cursor:pointer;
+    border:1px solid var(--border-bright);background:transparent;color:var(--text);
+    transition:all .2s ease;
+  }
+  .btn.primary{background:linear-gradient(90deg,var(--blue),var(--sky-dim));border-color:transparent;color:#03050a;font-weight:700;}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(63,211,255,.18);}
+  .btn.primary:hover{box-shadow:0 8px 24px rgba(63,211,255,.35);}
+
+  /* feature grid */
+  .feat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .feat-card{
+    border:1px solid var(--border);background:#080d18;border-radius:6px;
+    padding:12px;transition:border-color .2s ease, transform .2s ease;
+  }
+  .feat-card:hover{border-color:var(--sky-dim);transform:translateY(-2px);}
+  .feat-icon{color:var(--sky);margin-bottom:6px;}
+  .feat-card h4{margin:0 0 4px;font-size:14px;font-family:'Orbitron',sans-serif;letter-spacing:.5px;color:var(--text);}
+  .feat-card p{margin:0;font-size:12.5px;color:var(--grey);line-height:1.4;}
+
+  /* about */
+  .log-line{display:flex;gap:10px;margin-bottom:10px;font-size:13.5px;}
+  .log-line .tag{color:var(--sky-dim);white-space:nowrap;font-family:'Orbitron',sans-serif;font-size:10px;padding-top:2px;}
+  .log-line p{margin:0;color:var(--grey);line-height:1.55;}
+
+  /* connect */
+  .net-card{
+    display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);
+    border-radius:6px;margin-bottom:10px;text-decoration:none;color:var(--text);
+    background:#080d18;transition:all .2s ease;
+  }
+  .net-card:hover{border-color:var(--sky-dim);transform:translateX(4px);}
+  .net-icon{width:34px;height:34px;flex:none;color:var(--sky);}
+  .net-name{font-family:'Orbitron',sans-serif;font-size:12px;letter-spacing:1px;}
+  .net-sub{font-size:12px;color:var(--grey-dim);margin-top:2px;}
+
+  /* contact */
+  .field{margin-bottom:12px;}
+  .field .k{font-family:'Orbitron',sans-serif;font-size:9.5px;letter-spacing:1.5px;color:var(--sky-dim);margin-bottom:3px;}
+  .field .v{font-size:14.5px;color:var(--text);word-break:break-word;}
+  .field .v a{color:var(--text);text-decoration:none;border-bottom:1px dashed var(--border-bright);}
+  .field .v a:hover{color:var(--sky);border-color:var(--sky);}
+
+  /* ---------- TASKBAR ---------- */
+  .taskbar{
+    position:fixed;left:0;right:0;bottom:0;z-index:60;
+    display:flex;align-items:center;gap:8px;
+    padding:10px 16px;background:rgba(8,12,22,.9);backdrop-filter:blur(10px);
+    border-top:1px solid var(--border);
+  }
+  .task-start{
+    display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:6px;
+    background:linear-gradient(90deg,rgba(47,111,237,.18),rgba(63,211,255,.12));
+    border:1px solid var(--border-bright);cursor:default;
+  }
+  .task-start img{width:18px;height:18px;}
+  .task-start span{font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:2px;color:var(--sky);}
+  .task-sep{width:1px;height:22px;background:var(--border);}
+  .task-item{
+    font-family:'Orbitron',sans-serif;font-size:10.5px;letter-spacing:1px;color:var(--grey);
+    padding:8px 12px;border-radius:6px;border:1px solid transparent;cursor:pointer;
+    transition:all .18s ease;
+  }
+  .task-item:hover{color:var(--text);border-color:var(--border-bright);}
+  .task-item.active{color:var(--sky);background:rgba(63,211,255,.07);border-color:var(--sky-dim);}
+  .task-spacer{flex:1;}
+  .task-status{font-size:10px;color:var(--grey-dim);letter-spacing:1px;font-family:'Orbitron',sans-serif;display:flex;align-items:center;gap:6px;}
+  .task-status .pulse{width:6px;height:6px;border-radius:50%;background:#3ddc84;box-shadow:0 0 6px #3ddc84;animation:blink 1.6s ease-in-out infinite;}
+  @keyframes blink{0%,100%{opacity:1;}50%{opacity:.35;}}
+
+  /* ---------- MOBILE ---------- */
+  @media (max-width:880px){
+    #desktop{padding:10px 10px 90px;}
+    .window{
+      position:static !important;
+      width:100% !important;
+      margin:0 auto 16px;
+      transform:none !important;
+    }
+    .window.open{transform:none;}
+    .win-header{cursor:default;}
+    .feat-grid{grid-template-columns:1fr;}
+    .taskbar{flex-wrap:wrap;justify-content:center;}
+    .task-status{display:none;}
+    #win-core{width:100%;}
+  }
+</style>
+</head>
+<body>
+
+<!-- BOOT SCREEN -->
+<div id="boot">
+  <img src="nexora-logo.png" class="boot-logo" alt="NEXORA">
+  <div class="boot-text">N E X O R A</div>
+  <div class="boot-bar"><div class="boot-bar-fill"></div></div>
+  <div class="boot-sub">INITIALIZING CORE SYSTEMS</div>
+</div>
+
+<canvas id="bgCanvas"></canvas>
+<div class="grid-overlay"></div>
+
+<div id="desktop">
+
+  <div class="topbar">
+    <div class="brand">
+      <img src="nexora-logo.png" alt="NEXORA logo">
+      <span>NEX<b>ORA</b></span>
+    </div>
+    <div class="clock" id="clock">00:00:00<small id="dateline">-- --- ----</small></div>
+  </div>
+
+  <div class="desktop-hint">◆ SELECT A MODULE FROM THE DOCK BELOW TO OPEN ITS WINDOW ◆</div>
+
+  <!-- WINDOW: CORE / HERO -->
+  <div class="window" id="win-core" data-title="NEXORA_CORE.exe" style="top:90px; left:6%;">
+    <div class="win-header">
+      <div class="win-title"><span class="dot"></span>NEXORA_CORE.exe</div>
+      <div class="win-controls">
+        <div class="win-btn min" data-action="min"></div>
+        <div class="win-btn close" data-action="close"></div>
+      </div>
+    </div>
+    <div class="win-body">
+      <div class="core-logo-wrap"><img src="nexora-logo.png" alt="NEXORA logo"></div>
+      <h1 class="core-title">NEX<b>ORA</b></h1>
+      <p class="core-tag">Two halves. One core. Logic meets intuition.</p>
+      <div class="core-cta">
+        <div class="btn primary" data-open="win-about">About the Core</div>
+        <div class="btn" data-open="win-contact">Get in Touch</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WINDOW: ABOUT -->
+  <div class="window" id="win-about" data-title="SYSTEM.LOG" style="top:110px; left:52%;">
+    <div class="win-header">
+      <div class="win-title"><span class="dot"></span>SYSTEM.LOG</div>
+      <div class="win-controls">
+        <div class="win-btn min" data-action="min"></div>
+        <div class="win-btn close" data-action="close"></div>
+      </div>
+    </div>
+    <div class="win-body">
+      <div class="eyebrow">// ABOUT NEXORA</div>
+      <div class="log-line"><span class="tag">[CORE]</span><p>NEXORA is built as a single system with two working modes: a precise, rule-following layer for computation and structure, and an adaptive layer that learns from context and intent.</p></div>
+      <div class="log-line"><span class="tag">[GOAL]</span><p>The aim is simple — reduce the distance between what you mean and what the system does, whether that's answering a question, running a task, or holding a conversation.</p></div>
+      <div class="log-line"><span class="tag">[STATE]</span><p>Actively in development. Every window in this system reflects a real part of how NEXORA is designed to work — nothing here is decorative.</p></div>
+    </div>
+  </div>
+
+  <!-- WINDOW: CAPABILITIES -->
+  <div class="window" id="win-features" data-title="CAPABILITIES.dll" style="top:400px; left:6%;">
+    <div class="win-header">
+      <div class="win-title"><span class="dot"></span>CAPABILITIES.dll</div>
+      <div class="win-controls">
+        <div class="win-btn min" data-action="min"></div>
+        <div class="win-btn close" data-action="close"></div>
+      </div>
+    </div>
+    <div class="win-body">
+      <div class="eyebrow">// LOADED MODULES</div>
+      <div class="feat-grid">
+        <div class="feat-card">
+          <div class="feat-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="4"/></svg></div>
+          <h4>Language Core</h4>
+          <p>Understands context, not just keywords — built to follow intent across a full conversation.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"/></svg></div>
+          <h4>Real-Time Response</h4>
+          <p>Processes and responds without noticeable lag, tuned for live interaction.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2 3 6v6c0 5 4 8.5 9 10 5-1.5 9-5 9-10V6l-9-4z"/></svg></div>
+          <h4>Secure by Design</h4>
+          <p>Data handling built around minimal exposure and clear boundaries, from the ground up.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2 2M16.4 16.4l2 2M5.6 18.4l2-2M16.4 7.6l2-2"/></svg></div>
+          <h4>Adaptive Learning</h4>
+          <p>Adjusts to how you work over time instead of treating every session as new.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg></div>
+          <h4>Cross-Platform</h4>
+          <p>One core, built to run consistently wherever you access it.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg></div>
+          <h4>Always Available</h4>
+          <p>Designed to run continuously — no downtime built into the architecture.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WINDOW: CONNECT -->
+  <div class="window" id="win-connect" data-title="NETWORK.lnk" style="top:420px; left:52%;">
+    <div class="win-header">
+      <div class="win-title"><span class="dot"></span>NETWORK.lnk</div>
+      <div class="win-controls">
+        <div class="win-btn min" data-action="min"></div>
+        <div class="win-btn close" data-action="close"></div>
+      </div>
+    </div>
+    <div class="win-body">
+      <div class="eyebrow">// EXTERNAL LINKS</div>
+      <a class="net-card" href="http://www.youtube.com/@HimanshuChaudhari1" target="_blank" rel="noopener">
+        <div class="net-icon"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9.5 15 12l-5 2.5v-5z" fill="currentColor" stroke="none"/></svg></div>
+        <div>
+          <div class="net-name">YOUTUBE</div>
+          <div class="net-sub">@HimanshuChaudhari1</div>
+        </div>
+      </a>
+      <a class="net-card" href="https://github.com/techiehimanshu" target="_blank" rel="noopener">
+        <div class="net-icon"><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.58 2 12.19c0 4.49 2.87 8.3 6.84 9.65.5.1.68-.22.68-.49 0-.24-.01-1.03-.01-1.87-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.49-1.11-1.49-.9-.63.07-.62.07-.62 1 .07 1.53 1.05 1.53 1.05.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.32.1-2.76 0 0 .84-.28 2.75 1.05a9.32 9.32 0 0 1 5 0c1.9-1.33 2.75-1.05 2.75-1.05.55 1.44.2 2.5.1 2.76.64.72 1.03 1.63 1.03 2.75 0 3.93-2.35 4.79-4.58 5.05.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.6.69.49A10.02 10.02 0 0 0 22 12.19C22 6.58 17.52 2 12 2z"/></svg></div>
+        <div>
+          <div class="net-name">GITHUB</div>
+          <div class="net-sub">techiehimanshu@255</div>
+        </div>
+      </a>
+    </div>
+  </div>
+
+  <!-- WINDOW: CONTACT -->
+  <div class="window" id="win-contact" data-title="CONTACT.vcf" style="top:130px; left:30%;">
+    <div class="win-header">
+      <div class="win-title"><span class="dot"></span>CONTACT.vcf</div>
+      <div class="win-controls">
+        <div class="win-btn min" data-action="min"></div>
+        <div class="win-btn close" data-action="close"></div>
+      </div>
+    </div>
+    <div class="win-body">
+      <div class="eyebrow">// OPERATOR RECORD</div>
+      <div class="field">
+        <div class="k">NAME</div>
+        <div class="v">Himanshu Chaudhari</div>
+      </div>
+      <div class="field">
+        <div class="k">PHONE</div>
+        <div class="v"><a href="tel:+919403520338">+91 94035 20338</a></div>
+      </div>
+      <div class="field">
+        <div class="k">EMAIL</div>
+        <div class="v"><a href="mailto:himanshuchaudhari517@gmail.com">himanshuchaudhari517@gmail.com</a></div>
+      </div>
+      <div class="field">
+        <div class="k">ADDRESS</div>
+        <div class="v">N1802, Marina Enclave, Janakalyan Nagar, Malad West, Mumbai 400064</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- TASKBAR -->
+<div class="taskbar">
+  <div class="task-start">
+    <img src="nexora-logo.png" alt="">
+    <span>NEXORA</span>
+  </div>
+  <div class="task-sep"></div>
+  <div class="task-item" data-toggle="win-core">Core</div>
+  <div class="task-item" data-toggle="win-about">System Log</div>
+  <div class="task-item" data-toggle="win-features">Capabilities</div>
+  <div class="task-item" data-toggle="win-connect">Network</div>
+  <div class="task-item" data-toggle="win-contact">Contact</div>
+  <div class="task-spacer"></div>
+  <div class="task-status"><span class="pulse"></span>CORE ONLINE</div>
+</div>
+
+<script>
+/* ---------- BOOT SEQUENCE ---------- */
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    document.getElementById('boot').classList.add('hidden');
+    document.getElementById('win-core').classList.add('open');
+  }, 2000);
+});
+
+/* ---------- CLOCK ---------- */
+function tick(){
+  const now = new Date();
+  document.getElementById('clock').firstChild.textContent = now.toLocaleTimeString('en-GB');
+  const opts = { day:'2-digit', month:'short', year:'numeric' };
+  document.getElementById('dateline').textContent = now.toLocaleDateString('en-GB', opts).toUpperCase();
+}
+tick(); setInterval(tick, 1000);
+
+/* ---------- WINDOW MANAGEMENT ---------- */
+let zTop = 10;
+const windows = document.querySelectorAll('.window');
+const taskItems = document.querySelectorAll('.task-item');
+const isMobile = () => window.innerWidth <= 880;
+
+function focusWindow(win){
+  windows.forEach(w => w.classList.remove('focused'));
+  win.classList.add('focused');
+  zTop += 1;
+  win.style.zIndex = zTop;
+  taskItems.forEach(t => t.classList.toggle('active', t.dataset.toggle === win.id));
+}
+
+function openWindow(id){
+  const win = document.getElementById(id);
+  if(!win) return;
+  win.classList.add('open');
+  focusWindow(win);
+}
+
+function closeWindow(win){
+  win.classList.remove('open','focused');
+  const item = document.querySelector('.task-item[data-toggle="'+win.id+'"]');
+  if(item) item.classList.remove('active');
+}
+
+/* header controls */
+document.querySelectorAll('.win-btn.close').forEach(btn=>{
+  btn.addEventListener('click', (e)=>{
+    e.stopPropagation();
+    closeWindow(btn.closest('.window'));
+  });
+});
+document.querySelectorAll('.win-btn.min').forEach(btn=>{
+  btn.addEventListener('click', (e)=>{
+    e.stopPropagation();
+    closeWindow(btn.closest('.window'));
+  });
+});
+
+/* click anywhere on window body -> focus */
+windows.forEach(win=>{
+  win.addEventListener('mousedown', ()=> focusWindow(win));
+});
+
+/* in-window nav buttons e.g. "About the Core" */
+document.querySelectorAll('[data-open]').forEach(el=>{
+  el.addEventListener('click', ()=> openWindow(el.dataset.open));
+});
+
+/* taskbar toggle */
+taskItems.forEach(item=>{
+  item.addEventListener('click', ()=>{
+    const win = document.getElementById(item.dataset.toggle);
+    if(win.classList.contains('open') && win.classList.contains('focused')){
+      closeWindow(win);
+    } else {
+      openWindow(item.dataset.toggle);
+    }
+  });
+});
+
+/* ---------- DRAGGABLE (desktop only) ---------- */
+windows.forEach(win=>{
+  const header = win.querySelector('.win-header');
+  let offsetX, offsetY, dragging = false;
+
+  header.addEventListener('mousedown', (e)=>{
+    if(isMobile()) return;
+    if(e.target.classList.contains('win-btn')) return;
+    dragging = true;
+    focusWindow(win);
+    const rect = win.getBoundingClientRect();
+    offsetX = e.clientX - rect.left;
+    offsetY = e.clientY - rect.top;
+    win.style.left = rect.left + 'px';
+    win.style.top = rect.top + 'px';
+    document.body.style.userSelect = 'none';
+  });
+
+  document.addEventListener('mousemove', (e)=>{
+    if(!dragging) return;
+    let x = e.clientX - offsetX;
+    let y = Math.max(0, e.clientY - offsetY);
+    win.style.left = x + 'px';
+    win.style.top = y + 'px';
+  });
+
+  document.addEventListener('mouseup', ()=>{
+    dragging = false;
+    document.body.style.userSelect = '';
+  });
+});
+
+/* ---------- BACKGROUND NEURAL NETWORK CANVAS ---------- */
+const canvas = document.getElementById('bgCanvas');
+const ctx = canvas.getContext('2d');
+let W, H, nodes = [];
+
+function resize(){
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+const NODE_COUNT = Math.min(70, Math.floor(window.innerWidth/22));
+for(let i=0;i<NODE_COUNT;i++){
+  nodes.push({
+    x: Math.random()*W,
+    y: Math.random()*H,
+    vx: (Math.random()-0.5)*0.25,
+    vy: (Math.random()-0.5)*0.25,
+    r: Math.random()*1.6+0.6
+  });
+}
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  for(let i=0;i<nodes.length;i++){
+    const n = nodes[i];
+    n.x += n.vx; n.y += n.vy;
+    if(n.x < 0 || n.x > W) n.vx *= -1;
+    if(n.y < 0 || n.y > H) n.vy *= -1;
+
+    for(let j=i+1;j<nodes.length;j++){
+      const m = nodes[j];
+      const dx = n.x-m.x, dy = n.y-m.y;
+      const dist = Math.sqrt(dx*dx+dy*dy);
+      if(dist < 130){
+        ctx.strokeStyle = 'rgba(63,211,255,'+(0.12*(1-dist/130))+')';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(n.x,n.y);
+        ctx.lineTo(m.x,m.y);
+        ctx.stroke();
+      }
+    }
+  }
+  for(const n of nodes){
+    ctx.beginPath();
+    ctx.arc(n.x,n.y,n.r,0,Math.PI*2);
+    ctx.fillStyle = 'rgba(63,211,255,0.55)';
+    ctx.fill();
+  }
+  requestAnimationFrame(draw);
+}
+draw();
+</script>
+</body>
+</html>
